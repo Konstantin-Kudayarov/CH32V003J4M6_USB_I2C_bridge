@@ -9,3 +9,5 @@ backup/
 compile_commands.json
 *.bin
 *.elf
+__pycache__/
+*.py[cod]
