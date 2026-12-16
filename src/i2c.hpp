@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stdint.h>
-
+#include "ch32fun.h"
 
 
 class SoftI2C {

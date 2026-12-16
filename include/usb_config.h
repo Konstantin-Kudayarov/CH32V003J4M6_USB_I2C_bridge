@@ -19,6 +19,9 @@
 #define RV003USB_HANDLE_USER_DATA  1
 #define RV003USB_HID_FEATURES      0
 
+#define USB_POLL_INTERVAL			(1<<3)
+
+
 #ifndef __ASSEMBLER__
 
 
@@ -131,14 +134,14 @@ static const uint8_t config_descriptor[] = {
 	0x81,                     // Endpoint Address
 	0x03,                     // Attributes
 	0x08, 0x00,               // Size
-	(1<<6),                    // Interval (Was 0x0a) = 2^6=64 ms (warning only 2^x allowed)
+	USB_POLL_INTERVAL,                    // Interval (Was 0x0a) = 2^6=64 ms (warning only 2^x allowed)
 
 	7,                        // endpoint descriptor (For endpoint 1)
 	TUSB_DESC_ENDPOINT,       // Endpoint Descriptor (Must be 5)
 	0x01,                     // Endpoint Address
 	0x03,                     // Attributes
 	0x08, 0x00,               // Size
-	(1<<6),                   // Interval (Was 0x0a)
+	USB_POLL_INTERVAL,                   // Interval (Was 0x0a)
 };
 
 

@@ -1,5 +1,6 @@
 #include "ch32fun.h"
 #include <stdint.h>
+#include "ch32v003hw.h"
 #include "i2c.hpp"
 
 
@@ -24,7 +25,7 @@ void initPins(){
 }
 
 #define USB_PACKET_SIZE 8
-
+#define USB_TRANSFER_TIMEOUT_MS USB_POLL_INTERVAL*8 //50 ms - смотри в config_descriptor usb_config.h если там изменить время опроса, usb то и это время нужно менять!
 
 
 
@@ -36,7 +37,7 @@ class USB_I2C_Bridge{
     enum class USB_Result : uint8_t {
         UNKNOWN =   0,
         SUCCESS =   0b10000000,
-        FAIL =      0b00000000,
+        FAIL =      0b01000000,
     };
 
     enum class USB_ResultError: uint8_t{
@@ -65,6 +66,7 @@ class USB_I2C_Bridge{
         ECHO = 1,
         I2C_PING = 2,
         I2C_TRANSMIT =3,
+        DEBUG_GPIO = 4,
     };
 
     struct alignas(4) USB_QueryHeader {
@@ -117,7 +119,7 @@ class USB_I2C_Bridge{
         }
 
         /*Блокирующая функция записи данных в usb (ВНИМАНИЕ, смотри время опроса по USB, таймаут может )*/
-        static bool usb_write_raw_packet(const uint8_t* packet, uint8_t packet_size, uint32_t timeout_ms = 1000){
+        static bool usb_write_raw_packet(const uint8_t* packet, uint8_t packet_size, uint32_t timeout_ms = USB_TRANSFER_TIMEOUT_MS){
             if (!packet || packet_size == 0) return false;
 
             for(uint16_t i=0; i<packet_size; i+=8){
@@ -145,7 +147,7 @@ class USB_I2C_Bridge{
         }
 
         /*Блокирующая функция чтения данных из usb*/
-        static bool usb_read_raw_packet(uint8_t* packet, uint8_t packet_size, uint32_t timeout_ms=1000){
+        static bool usb_read_raw_packet(uint8_t* packet, uint8_t packet_size, uint32_t timeout_ms=USB_TRANSFER_TIMEOUT_MS){
             for(uint16_t i=0; i<packet_size; i+=8){
                 uint32_t start = getTickMs();
                 // 1. Ждём, пока прерывание USB положит данные и поднимет _rx_have_data
@@ -189,7 +191,7 @@ class USB_I2C_Bridge{
         }
 
 
-        static bool usb_send_result(USB_Result result, USB_ResultError error, uint8_t* payload=nullptr, uint8_t payloadSize=0){
+        static bool usb_send_result(USB_Result result, USB_ResultError error, const uint8_t* payload=nullptr, uint8_t payloadSize=0){
             alignas(4) USB_ResultHeader header{};
             if (payloadSize>0 && payload==nullptr){
                 header.result = USB_Result::FAIL;
@@ -261,6 +263,18 @@ class USB_I2C_Bridge{
                 case USB_Command::ECHO:
                     usb_send_result(USB_Result::SUCCESS, USB_ResultError::NO_ERROR, payload, payloadSize);
                     break;
+                case USB_Command::DEBUG_GPIO:{
+                    uint32_t regs[6] = {
+                        GPIOA->CFGLR,
+                        GPIOA->INDR,
+                        GPIOC->CFGLR,
+                        GPIOC->INDR,
+                        GPIOD->CFGLR,
+                        GPIOD->INDR
+                    };
+                    usb_send_result(USB_Result::SUCCESS,USB_ResultError::NO_ERROR,reinterpret_cast<const uint8_t*>(regs),sizeof(regs));
+                    break;
+                }
                 case USB_Command::I2C_PING:
                 case USB_Command::I2C_TRANSMIT:
                     process_i2c_query(header, payload, payloadSize);
@@ -315,7 +329,7 @@ int main() {
 
     // Включаем тактирование всех портов (GPIOA, GPIOC, GPIOD)
     funGpioInitAll();
-    initPins();
+    //initPins();
     
     Delay_Ms(1); // Ensures USB re-enumeration after bootloader or reset; Spec demand >2.5µs ( TDDIS )
     usb_setup();
